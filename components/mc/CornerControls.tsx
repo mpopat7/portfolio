@@ -17,6 +17,7 @@ export default function CornerControls() {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [scale, setScale] = useState(100);
   const ctxRef = useRef<AudioContext | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   // Restore preferences. Wrapped because storage throws outright in some
   // embedded contexts rather than just returning null.
@@ -74,12 +75,33 @@ export default function CornerControls() {
   }, [sound, blip]);
 
   useEffect(() => {
-    if (!optionsOpen) return;
+    if (!optionsOpen || !dialogRef.current) return;
+    const dialog = dialogRef.current;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), a[href], [tabindex="0"]',
+    ));
+    controls()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOptionsOpen(false);
+      if (e.key !== "Tab") return;
+      const items = controls();
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      previousFocus?.focus();
+    };
   }, [optionsOpen]);
 
   const toggleSound = () => {
@@ -123,6 +145,7 @@ export default function CornerControls() {
 
       {optionsOpen && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Options"
